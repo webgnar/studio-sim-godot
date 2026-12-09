@@ -14,6 +14,8 @@ const _SPAWN_CHECK_RADII := {
 	"mirror": 2.0,           # large prop + palette stack child, against a wall
 	"customstickerbutton": 1.5,  # raised button with cylinder static body
 }
+# Paint plotter parts bolt onto the wall: no need to keep the player clear
+const _NO_SPAWN_CHECK_PREFIX := "plotter_"
 
 const _GALLERY_VISITOR_SCENE = preload("res://scenes/GalleryVisitor.tscn")
 # Approximate center of the gallery room floor (matches the pre-placed visitor position)
@@ -242,6 +244,8 @@ func is_player_blocking_spawn(item_id: String) -> bool:
 	if not is_instance_valid(player):
 		return false
 	var player_pos: Vector3 = player.global_position
+	if item_id.begins_with(_NO_SPAWN_CHECK_PREFIX):
+		return false
 	for node in get_tree().get_nodes_in_group("shop_prop"):
 		if node.get_meta("shop_item_id", "") == item_id:
 			var radius: float = _SPAWN_CHECK_RADII.get(item_id, _DEFAULT_SPAWN_RADIUS)
@@ -594,6 +598,9 @@ func _build_catalog() -> void:
 			"price": 2500,
 		},
 	]
+	# The paint plotter, sold part by part (see PlotterParts)
+	for part in PlotterParts.PARTS:
+		_catalog.append(part.duplicate())
 	_apply_desc_keys()
 
 
