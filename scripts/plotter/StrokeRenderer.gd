@@ -12,6 +12,9 @@ var canvas_mm := Vector2(1830, 1220)
 var px_per_mm := 2.0
 var tool_width_mm := 2.0
 var paper := Color.WHITE
+## Painted before any ink when the canvas is wiped (e.g. a canvas saved
+## earlier, to carry on from), stretched over the whole canvas.
+var base: Texture2D = null
 
 var _ink: Node2D
 var _pending: Array = []
@@ -60,6 +63,8 @@ func paint(chunks: Array) -> void:
 func _draw_ink() -> void:
 	if _blank_frames > 0:
 		_ink.draw_rect(Rect2(Vector2.ZERO, Vector2(size)), paper)
+		if base:
+			_ink.draw_texture_rect(base, Rect2(Vector2.ZERO, Vector2(size)), false)
 		_blank_frames -= 1
 		return
 	var w := maxf(tool_width_mm * px_per_mm, 1.0)

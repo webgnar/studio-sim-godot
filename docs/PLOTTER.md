@@ -106,3 +106,58 @@ canvas; paint goes down stroke by stroke in machine time.
 - Timelapse: add `--write-movie out.avi --fixed-fps 30` before `--`, and
   `--quit-when-done` after it.
 - On a Mac the Godot binary is `/Applications/Godot.app/Contents/MacOS/Godot`.
+
+## In the game: the buildable paint plotter
+
+The machine hangs on the art studio's south end wall
+(`scenes/plotter/PaintPlotter.tscn`, instanced in `scenes/world.tscn` as
+`PaintPlotter`). The player buys it part by part in the shop; each part shows
+up on the wall when bought, and it only paints once all 13 are in.
+
+| Shop id | Part | Price |
+|---|---|---|
+| plotter_rail | 2600 mm 2040 extrusion + 2 motor brackets (+ the 6 × 4 ft canvas board) | 600 |
+| plotter_motors | 2× NEMA 17 steppers (42 × 42 × 48 mm, 200 steps) | 600 |
+| plotter_pulleys | 2× GT2 20T pulleys (5 mm bore) + 2 idlers | 150 |
+| plotter_belt | GT2 6 mm belt, 10 m | 200 |
+| plotter_counterweights | 2× ~200 g counterweights | 75 |
+| plotter_gondola | Gondola: printed ring round a 608 bearing | 300 |
+| plotter_servo | MG90S pen-lift servo | 100 |
+| plotter_controller | ESP32 controller running FluidNC (wall-plotter kinematics, runs from SD) | 500 |
+| plotter_drivers | 2× TMC2209 stepper drivers (1/16 microstepping) | 250 |
+| plotter_psu | 12 V 5 A power supply (plugs into the wall outlet under the canvas) | 300 |
+| plotter_wiring | 2× 3 m stepper cables, servo extension, power lead | 150 |
+| plotter_sd | microSD card | 100 |
+| plotter_markers | 2 mm paint marker set | 400 |
+
+- `PlotterParts`: the part list (ShopManager appends it to its catalog).
+  Shop preview drawings go in `sprites/shop_previews/<id>.png` like every
+  other item (none drawn yet, so the placeholder shows).
+- `PaintPlotterModel`: every part built from primitives at real size, one
+  Node3D per part (group `shop_prop`, meta `shop_item_id`). Machine space:
+  origin on the wall face at floor level, +x right as you face the wall, +z
+  out of the wall. Canvas 0.80–2.02 m off the floor, motors 450 mm above it
+  and 2440 mm apart, belts and gondola in a plane 83 mm off the wall.
+- `PaintPlotter`: paints the studio assistant's way. AutoplayPainter plans a
+  round from the stickers the machine has painted (its own record, no
+  camera); the whole round is taken at once with undos resolved, so nothing
+  painted ever has to come off. Each sticker's colour layers are turned into
+  marker strokes (baked vectors + `paint_strokes` + PathPlanner) on a worker
+  thread, two stickers ahead of the pen, and played back with PlotPlayer in
+  machine time: belts, pulleys, counterweights, gondola and pen lift all
+  follow it, and the marker in the gondola takes the colour being painted.
+  A colour change parks the machine for 60 s. Every layer is painted, even
+  ones later stickers bury.
+- Interact on the canvas: before it's complete it says how many parts are in
+  and what's missing; after, it steps the speed: paused, real time, 10×,
+  100×, 1000×, 10000×. It switches itself on at 100× the first time it's
+  finished. At 10000× planning (about 4 stickers a second) is what limits it.
+- Saved to `user://canvas_wip/paint_plotter.json` and
+  `paint_plotter_canvas.png` (New Game wipes the folder). A sticker half
+  painted at quit is painted again in full on the next launch.
+- Sticker vectors are baked, so the game never traces a built-in sticker:
+  `tools/plotter/bake_sticker_vectors.sh /path/to/godot` writes
+  `resources/plotter/sticker_vectors.bin` (zstd, ~4 MB, in every export
+  preset's include filter). Re-run it after changing a sticker or
+  `sticker_vector_settings.json`. Custom stickers are traced on a worker
+  thread the first time they come up.
