@@ -10,18 +10,26 @@ extends RefCounted
 ## edge and 2440 mm apart, as in the simulator (Polargraph).
 
 const CANVAS_MM := Vector2(1830.0, 1220.0)
+## In the game the whole machine is shown this many times its real size
+## (zack, 2026-12-09: "scale up the picture plane like 2x"). The drawing is
+## planned and timed on the real 1830 x 1220 mm machine; only the 3D frame,
+## canvas and belt runs are stretched. Parts (motors, gondola, boards) stay
+## real size.
+const GAME_SCALE := 2.0
+const CANVAS_W := 1.83 * GAME_SCALE
+const CANVAS_H := 1.22 * GAME_SCALE
 const CANVAS_BOTTOM := 0.80
-const CANVAS_TOP := CANVAS_BOTTOM + 1.22
+const CANVAS_TOP := CANVAS_BOTTOM + CANVAS_H
 const CANVAS_FACE_Z := 0.030          ## front of the canvas board
 const BELT_Z := 0.083                 ## plane the belts and gondola move in
-const MOTOR_Y := CANVAS_TOP + 0.45
-const MOTOR_X := 1.22
+const MOTOR_Y := CANVAS_TOP + 0.45 * GAME_SCALE
+const MOTOR_X := 1.22 * GAME_SCALE
 const RAIL_Y := MOTOR_Y + 0.08
 const PULLEY_R := 0.00637             ## GT2 20T pitch radius
 const CONTROLLER_POS := Vector3(-0.32, CANVAS_TOP + 0.24, 0.0)
 const PSU_POS := Vector3(0.32, CANVAS_TOP + 0.24, 0.0)
 ## Control box (mode + speed dials) beside the canvas's left edge, at hand height
-const CONTROL_BOX_POS := Vector3(-1.07, 1.40, 0.0)
+const CONTROL_BOX_POS := Vector3(-CANVAS_W * 0.5 - 0.155, 1.40, 0.0)
 ## The studio's wall outlet the power supply plugs into (south wall, under
 ## the canvas's right corner), machine space
 const OUTLET_POS := Vector3(0.98, 0.60, 0.0)
@@ -87,7 +95,7 @@ static func mat(key: String) -> StandardMaterial3D:
 
 ## Canvas mm (origin top-left, +y down) to machine space, at depth z.
 static func canvas_to_local(p: Vector2, z: float = BELT_Z) -> Vector3:
-	return Vector3(-CANVAS_MM.x * 0.0005 + p.x * 0.001, CANVAS_TOP - p.y * 0.001, z)
+	return Vector3((-CANVAS_MM.x * 0.0005 + p.x * 0.001) * GAME_SCALE, CANVAS_TOP - p.y * 0.001 * GAME_SCALE, z)
 
 
 static func box(parent: Node3D, size: Vector3, pos: Vector3, material: String, node_name := "") -> MeshInstance3D:
@@ -166,12 +174,12 @@ static func cable(parent: Node3D, points: Array, radius: float, material: String
 
 static func build_rail(root: Node3D) -> void:
 	# 2040 extrusion: 2600 x 40 x 20 mm, slot lines front and top
-	box(root, Vector3(2.6, 0.040, 0.020), Vector3(0, RAIL_Y, 0.010), "aluminium")
+	box(root, Vector3(2.6 * GAME_SCALE, 0.040, 0.020), Vector3(0, RAIL_Y, 0.010), "aluminium")
 	for dy in [-0.010, 0.010]:
-		box(root, Vector3(2.6, 0.006, 0.002), Vector3(0, RAIL_Y + dy, 0.0205), "steel")
+		box(root, Vector3(2.6 * GAME_SCALE, 0.006, 0.002), Vector3(0, RAIL_Y + dy, 0.0205), "steel")
 	# End caps
 	for sx in [-1, 1]:
-		box(root, Vector3(0.004, 0.040, 0.020), Vector3(sx * 1.302, RAIL_Y, 0.010), "motor_black")
+		box(root, Vector3(0.004, 0.040, 0.020), Vector3(sx * 1.302 * GAME_SCALE, RAIL_Y, 0.010), "motor_black")
 	# Motor brackets: 3 mm steel plates bolted to the front of the rail,
 	# hanging down behind each motor
 	for sx in [-1, 1]:
@@ -183,9 +191,9 @@ static func build_rail(root: Node3D) -> void:
 	for x in [-1.0, -0.33, 0.33, 1.0]:
 		cyl(root, 0.004, 0.004, Vector3(x, RAIL_Y, 0.0215), "steel")
 	# The canvas board: 6 x 4 ft primed board on a wooden cleat
-	var board := box(root, Vector3(1.83, 1.22, 0.018), Vector3(0, CANVAS_BOTTOM + 0.61, CANVAS_FACE_Z - 0.012), "canvas")
+	var board := box(root, Vector3(CANVAS_W, CANVAS_H, 0.018), Vector3(0, CANVAS_BOTTOM + CANVAS_H * 0.5, CANVAS_FACE_Z - 0.012), "canvas")
 	board.name = "CanvasBoard"
-	box(root, Vector3(1.6, 0.06, 0.012), Vector3(0, CANVAS_TOP - 0.1, 0.006), "wood")
+	box(root, Vector3(1.6 * GAME_SCALE, 0.06, 0.012), Vector3(0, CANVAS_TOP - 0.1, 0.006), "wood")
 
 
 static func build_motors(root: Node3D) -> void:
