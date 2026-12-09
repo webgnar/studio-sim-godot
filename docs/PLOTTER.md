@@ -111,8 +111,12 @@ canvas; paint goes down stroke by stroke in machine time.
 
 The machine hangs on the art studio's south end wall
 (`scenes/plotter/PaintPlotter.tscn`, instanced in `scenes/world.tscn` as
-`PaintPlotter`). The player buys it part by part in the shop; each part shows
-up on the wall when bought, and it only paints once all 13 are in.
+`PaintPlotter`). The player buys the blueprints (`plotter_blueprints`, $250)
+first, which puts its 13 parts in the shop; each part shows up on the wall
+when bought, and it only paints once all 13 are in. For testing,
+`ShopManager.PLOTTER_TEST_KIT` adds a one-click "Paint Plotter" item
+(`plotter_kit`, $100) that buys every part at once; set it to false to
+take it out of the shop.
 
 | Shop id | Part | Price |
 |---|---|---|

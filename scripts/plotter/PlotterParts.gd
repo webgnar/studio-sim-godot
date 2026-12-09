@@ -8,6 +8,26 @@ extends RefCounted
 ## on GT2 20-tooth pulleys, servo pen lift. Each part shows up on the studio's
 ## south wall when it's bought; the machine paints once every part is in.
 
+## Bought first: the plans. The parts only show in the shop after this.
+const BLUEPRINTS := {
+	"id": "plotter_blueprints",
+	"display_name": "Plotter Blueprints",
+	"title": "Paint Plotter Blueprints",
+	"description": "Plans for a hanging two-belt paint plotter (a polargraph) that paints your stickers onto a 6 x 4 ft canvas with paint markers, one stroke at a time. Buying them puts the machine's 13 parts in the shop.",
+	"price": 250,
+	"no_prop": true,
+}
+
+## Testing: the whole machine in one purchase (ShopManager.PLOTTER_TEST_KIT).
+const TEST_KIT := {
+	"id": "plotter_kit",
+	"display_name": "Paint Plotter",
+	"title": "Paint Plotter (whole machine)",
+	"description": "Every part of the paint plotter at once, ready to paint. For testing.",
+	"price": 100,
+	"no_prop": true,
+}
+
 const PARTS: Array = [
 	{
 		"id": "plotter_rail",

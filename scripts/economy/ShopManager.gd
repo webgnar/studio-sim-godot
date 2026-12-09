@@ -51,13 +51,28 @@ var _spawned_visitor_count: int = 0
 # true restores the pencil for everyone who bought it.
 const PENCIL_ENABLED := false
 
+# Paint plotter (scripts/plotter/PlotterParts.gd, preloaded so the shop never
+# depends on the editor's class cache). Its 13 parts only show in the shop
+# once the blueprints are bought. PLOTTER_TEST_KIT adds a one-click
+# "Paint Plotter" item that buys every part at once, for testing.
+const _PLOTTER_PARTS = preload("res://scripts/plotter/PlotterParts.gd")
+const PLOTTER_TEST_KIT := true
+
 
 func is_disabled(item_id: String) -> bool:
 	"""True if this item is switched off for now (hidden in the shop and the world)."""
 	match item_id:
 		"pencil":
 			return not PENCIL_ENABLED
+		"plotter_kit":
+			return not PLOTTER_TEST_KIT
 	return false
+
+
+func is_hidden_in_shop(item: Dictionary) -> bool:
+	"""Items that need another purchase first (e.g. plotter parts need the blueprints)."""
+	var needs: String = item.get("requires", "")
+	return needs != "" and not is_purchased(needs)
 
 
 func _ready() -> void:
@@ -75,7 +90,7 @@ func get_catalog() -> Array:
 
 func get_purchaseable_catalog() -> Array:
 	"""Returns only items that can be purchased (excludes always_present world objects)."""
-	return _catalog.filter(func(item): return not item.get("always_present", false) and not is_disabled(item["id"]))
+	return _catalog.filter(func(item): return not item.get("always_present", false) and not is_disabled(item["id"]) and not is_hidden_in_shop(item))
 
 
 func is_purchased(item_id: String) -> bool:
@@ -116,6 +131,9 @@ func purchase(item_id: String) -> bool:
 	if is_disabled(item_id):
 		return false
 
+	if is_hidden_in_shop(item):
+		return false
+
 	if not EconomyManager.can_afford(item["price"]):
 		return false
 
@@ -137,6 +155,14 @@ func purchase(item_id: String) -> bool:
 
 	item_purchased.emit(item_id)
 	print("ShopManager: Purchased '%s' for $%d" % [item["display_name"], item["price"]])
+
+	# Test kit: the whole paint plotter at once
+	if item_id == "plotter_kit":
+		for part_id in _PLOTTER_PARTS.ids():
+			if not is_purchased(part_id):
+				WorldStateManager.add_purchased_item(part_id)
+				_reveal_item_props(part_id)
+				item_purchased.emit(part_id)
 
 	# Achievement: Consciousness Creates Reality
 	if item_id == "customstickerbutton":
@@ -598,9 +624,13 @@ func _build_catalog() -> void:
 			"price": 2500,
 		},
 	]
-	# The paint plotter, sold part by part (see PlotterParts)
-	for part in PlotterParts.PARTS:
-		_catalog.append(part.duplicate())
+	# The paint plotter: blueprints first, then its parts one by one (see PlotterParts)
+	_catalog.append(_PLOTTER_PARTS.BLUEPRINTS.duplicate())
+	for part in _PLOTTER_PARTS.PARTS:
+		var entry: Dictionary = part.duplicate()
+		entry["requires"] = _PLOTTER_PARTS.BLUEPRINTS.id
+		_catalog.append(entry)
+	_catalog.append(_PLOTTER_PARTS.TEST_KIT.duplicate())
 	_apply_desc_keys()
 
 
