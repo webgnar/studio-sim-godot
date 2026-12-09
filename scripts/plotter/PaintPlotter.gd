@@ -102,7 +102,7 @@ func _ready() -> void:
 	_pos = Vector2(machine.canvas_size.x * 0.5, machine.canvas_size.y * 0.35)
 	# Belt length from motor over the pulley to the counterweight clamp, per side
 	var far := machine.xy_to_lengths(Vector2(machine.canvas_size.x, machine.canvas_size.y))
-	_belt_slack = maxf(far.x, far.y) * 0.001 + 0.12
+	_belt_slack = maxf(far.x, far.y) * 0.001 * PaintPlotterModel.GAME_SCALE + 0.12
 	_load_state()
 	if has_node("/root/ShopManager"):
 		ShopManager.item_purchased.connect(_on_item_purchased)
@@ -176,7 +176,7 @@ func _build_parts() -> void:
 	var holder := Node3D.new()
 	holder.name = "StatusInteract"
 	_parts["plotter_rail"].add_child(holder)
-	_status_body = _interact_body(holder, Vector3(1.83, 1.22, 0.03), board.position)
+	_status_body = _interact_body(holder, Vector3(PaintPlotterModel.CANVAS_W, PaintPlotterModel.CANVAS_H, 0.03), board.position)
 	_status_switch = switch_script.new()
 	_status_switch.plotter = self
 	_status_switch.kind = "status"
@@ -213,9 +213,9 @@ func _attach_canvas_texture() -> void:
 	# The painted surface: a quad on the front of the board showing the ink
 	_canvas_mesh = MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.83, 1.22)
+	quad.size = Vector2(PaintPlotterModel.CANVAS_W, PaintPlotterModel.CANVAS_H)
 	_canvas_mesh.mesh = quad
-	_canvas_mesh.position = Vector3(0, PaintPlotterModel.CANVAS_BOTTOM + 0.61, PaintPlotterModel.CANVAS_FACE_Z)
+	_canvas_mesh.position = Vector3(0, PaintPlotterModel.CANVAS_BOTTOM + PaintPlotterModel.CANVAS_H * 0.5, PaintPlotterModel.CANVAS_FACE_Z)
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = renderer.get_texture()
 	# A viewport texture has no mipmaps: sample it plainly, or it reads as
@@ -241,12 +241,12 @@ func _build_live_canvas() -> void:
 	var plane := MeshInstance3D.new()
 	plane.name = "LivePlane"
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(1.83, 1.22)
+	pm.size = Vector2(PaintPlotterModel.CANVAS_W, PaintPlotterModel.CANVAS_H)
 	plane.mesh = pm
 	# PlaneMesh lies flat: stand it up facing out of the wall (its +z = down
 	# the canvas, which is how PaintingSystem2D maps hits to pixels)
 	plane.rotation_degrees = Vector3(90, 0, 0)
-	plane.position = Vector3(0, PaintPlotterModel.CANVAS_BOTTOM + 0.61, PaintPlotterModel.CANVAS_FACE_Z + 0.003)
+	plane.position = Vector3(0, PaintPlotterModel.CANVAS_BOTTOM + PaintPlotterModel.CANVAS_H * 0.5, PaintPlotterModel.CANVAS_FACE_Z + 0.003)
 	_parts["plotter_rail"].add_child(plane)
 	_live_body = StaticBody3D.new()
 	_live_body.add_to_group("2d_painting_canvas")
@@ -254,7 +254,7 @@ func _build_live_canvas() -> void:
 	_live_body.collision_mask = 0
 	var shape := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(1.83, 0.004, 1.22)
+	bs.size = Vector3(PaintPlotterModel.CANVAS_W, 0.004, PaintPlotterModel.CANVAS_H)
 	shape.shape = bs
 	_live_body.add_child(shape)
 	plane.add_child(_live_body)
@@ -263,8 +263,8 @@ func _build_live_canvas() -> void:
 	ps.painting_plane = plane
 	ps.plane_collision = _live_body
 	ps.canvas_viewport = vp
-	ps.plane_width = 1.83
-	ps.plane_height = 1.22
+	ps.plane_width = PaintPlotterModel.CANVAS_W
+	ps.plane_height = PaintPlotterModel.CANVAS_H
 	ps.sticker_scale = LIVE_STICKER_SCALE
 	ps.auto_bake_threshold = 0   # stickers leave as they're drawn
 	ps.preview_base_opacity = 0.5
@@ -325,12 +325,17 @@ func cycle_mode() -> void:
 
 
 ## Switch what the machine paints. Stickers the old mode planned but hasn't
-## started are dropped; the player's stamped stickers stay queued.
+## started are dropped; the player's stamped stickers stay queued. A sticker
+## the old mode is halfway through is cut off where it is (zack, 2026-12-09):
+## the pen lifts and the new style starts right away, building on the half
+## sticker like on everything else on the canvas.
 func set_mode(new_mode: String) -> void:
 	if new_mode == mode or not MODES.has(new_mode):
 		return
 	mode = new_mode
 	_gen += 1
+	if not _current.is_empty() and not _current.live:
+		_cut_current()
 	_queue.clear()
 	_planned = _planned.filter(func(p): return p.live)
 	_painter_ready = false   # begins again on what's painted, in the new style
@@ -743,6 +748,18 @@ func _finish_current() -> void:
 	_pen_down = false
 
 
+## Stops the sticker being drawn mid-way. What's drawn stays on the canvas,
+## and the painter counts the sticker as placed so the next style plans
+## around it.
+func _cut_current() -> void:
+	var st: Dictionary = _current.stamp
+	_painted.append({"id": _current.id, "pos": [st.pos.x, st.pos.y], "rot": st.rot, "size": st.size, "cut": true})
+	_current = {}
+	_player = null
+	_park_s = 0.0
+	_pen_down = false
+
+
 func _set_colour(c: Color) -> void:
 	if c.is_equal_approx(_colour):
 		return
@@ -768,7 +785,7 @@ func _update_rig() -> void:
 	var my := PaintPlotterModel.MOTOR_Y
 	var r := PaintPlotterModel.PULLEY_R
 	var z := PaintPlotterModel.BELT_Z
-	var lengths := machine.xy_to_lengths(_pos) * 0.001
+	var lengths := machine.xy_to_lengths(_pos) * 0.001 * PaintPlotterModel.GAME_SCALE
 	for side in [["l", -1.0, lengths.x], ["r", 1.0, lengths.y]]:
 		var sx: float = side[1]
 		var length: float = side[2]

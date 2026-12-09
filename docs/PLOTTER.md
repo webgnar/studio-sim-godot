@@ -140,8 +140,12 @@ take it out of the shop.
 - `PaintPlotterModel`: every part built from primitives at real size, one
   Node3D per part (group `shop_prop`, meta `shop_item_id`). Machine space:
   origin on the wall face at floor level, +x right as you face the wall, +z
-  out of the wall. Canvas 0.80–2.02 m off the floor, motors 450 mm above it
-  and 2440 mm apart, belts and gondola in a plane 83 mm off the wall.
+  out of the wall. In the game the frame is shown at `GAME_SCALE` (2×) its
+  real size: canvas 3.66 × 2.44 m, 0.80–3.24 m off the floor, motors 0.9 m
+  above it and 4.88 m apart (the real machine: 1830 × 1220 mm, 450 mm,
+  2440 mm). Drawing is still planned and timed on the real machine; only the
+  frame, canvas and belt runs are stretched, the parts stay real size.
+  Belts and gondola move in a plane 83 mm off the wall.
 - `PaintPlotter`: in an auto mode AutoplayPainter plans a
   round from the stickers the machine has painted (its own record, no
   camera); the whole round is taken at once with undos resolved, so nothing
@@ -165,7 +169,10 @@ take it out of the shop.
     - The other stops: the studio assistant's painter in that style, which
       begins on everything already painted (the player's stickers too) and
       plans each round from it. Turning the dial drops the stickers planned
-      but not started and plans the next round in the new style.
+      but not started and plans the next round in the new style. A sticker the
+      old style is halfway through is cut off where it is: the pen lifts and
+      the new style starts at once, counting the half sticker as painted.
+      The player's own stamped stickers are always finished.
     - The player can stamp in any mode: their stickers always go next.
   - Speed dial: paused, real time, 10×, 100×, 1000×, 10000×. It switches
     itself on at 100× (in Live) the first time it's finished. At 10000×

@@ -5,7 +5,8 @@ extends RefCounted
 ## its catalog). Each one is a real part of a hanging two-belt plotter
 ## (polargraph) built to the simulator's specs: 1830 x 1220 mm canvas, motors
 ## 2440 mm apart and 450 mm above it, NEMA 17 steppers at 1/16 microstepping
-## on GT2 20-tooth pulleys, servo pen lift. Each part shows up on the studio's
+## on GT2 20-tooth pulleys, servo pen lift (the game shows the frame at 2x,
+## see PaintPlotterModel.GAME_SCALE). Each part shows up on the studio's
 ## south wall when it's bought; the machine paints once every part is in.
 
 ## Bought first: the plans. The parts only show in the shop after this.
