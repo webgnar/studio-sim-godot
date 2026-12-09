@@ -23,6 +23,9 @@ cp -R "$REPO/scripts/plotter" "$TMP/scripts/"
 cp "$REPO/scripts/autoplay/AutoplayPainter.gd" "$TMP/scripts/autoplay/"
 cp "$REPO/scripts/painting/PaintingLayerDefinition.gd" "$TMP/scripts/painting/"
 cp -R "$REPO/tools/plotter" "$TMP/tools/"
+# The stub is kept as .txt so its class_name never clashes with the real
+# PaintingSystem2D in the game project; only the bare project gets it.
+cp "$REPO/tools/plotter/bot/PaintingSystem2DStub.gd.txt" "$TMP/scripts/painting/PaintingSystem2D.gd"
 cat > "$TMP/project.godot" <<P
 config_version=5
 
