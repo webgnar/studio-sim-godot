@@ -62,7 +62,7 @@ const PARTS: Array = [
 		"id": "plotter_controller",
 		"display_name": "Plotter: Controller",
 		"title": "ESP32 Controller (FluidNC)",
-		"description": "An ESP32 board running FluidNC, which has the wall-plotter maths built in: it turns canvas X/Y into two belt lengths and runs the job straight off an SD card, no computer needed. Part 8 of 13 of the paint plotter.",
+		"description": "An ESP32 board running FluidNC, which has the wall-plotter maths built in: it turns canvas X/Y into two belt lengths and runs the job straight off an SD card, no computer needed. Comes with a control box (little OLED, a mode dial and a speed dial) wired to its macro inputs. Part 8 of 13 of the paint plotter.",
 		"price": 500,
 	},
 	{

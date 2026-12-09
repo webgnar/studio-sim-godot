@@ -20,6 +20,8 @@ const RAIL_Y := MOTOR_Y + 0.08
 const PULLEY_R := 0.00637             ## GT2 20T pitch radius
 const CONTROLLER_POS := Vector3(-0.32, CANVAS_TOP + 0.24, 0.0)
 const PSU_POS := Vector3(0.32, CANVAS_TOP + 0.24, 0.0)
+## Control box (mode + speed dials) beside the canvas's left edge, at hand height
+const CONTROL_BOX_POS := Vector3(-1.07, 1.40, 0.0)
 ## The studio's wall outlet the power supply plugs into (south wall, under
 ## the canvas's right corner), machine space
 const OUTLET_POS := Vector3(0.98, 0.60, 0.0)
@@ -57,6 +59,8 @@ static func mat(key: String) -> StandardMaterial3D:
 			m.albedo_color = Color(0.08, 0.08, 0.09); m.roughness = 0.5
 		"horn":
 			m.albedo_color = Color(0.92, 0.92, 0.9); m.roughness = 0.6
+		"psu_dark":
+			m.albedo_color = Color(0.22, 0.23, 0.25); m.metallic = 0.3; m.roughness = 0.6
 		"psu":
 			m.albedo_color = Color(0.70, 0.71, 0.72); m.metallic = 0.7; m.roughness = 0.5
 		"cable":
@@ -423,3 +427,53 @@ static func build_markers(root: Node3D) -> void:
 		m.albedo_color = colours[i]
 		m.roughness = 0.4
 		mi.material_override = m
+
+
+## Control box on the wall left of the canvas, wired to the controller's
+## macro inputs: a small OLED, a mode dial and a speed dial. Comes with the
+## controller. Knob nodes: ControlBox/ModeKnob, ControlBox/SpeedKnob, each
+## with a Pointer that turns.
+static func build_control_box(root: Node3D) -> void:
+	var b := Node3D.new()
+	b.name = "ControlBox"
+	b.position = CONTROL_BOX_POS
+	root.add_child(b)
+	# 100 x 160 x 45 mm enclosure
+	box(b, Vector3(0.10, 0.16, 0.045), Vector3(0, 0, 0.0225), "psu_dark")
+	box(b, Vector3(0.09, 0.15, 0.002), Vector3(0, 0, 0.0455), "motor_black")
+	# OLED
+	box(b, Vector3(0.07, 0.035, 0.002), Vector3(0, 0.05, 0.0465), "chip")
+	var oled := Label3D.new()
+	oled.name = "Display"
+	oled.text = ""
+	oled.font_size = 64
+	oled.pixel_size = 0.00018
+	oled.modulate = Color(0.55, 0.85, 1.0)
+	oled.outline_size = 0
+	oled.position = Vector3(0, 0.05, 0.048)
+	oled.shaded = false
+	oled.double_sided = false
+	b.add_child(oled)
+	for k in 2:
+		var knob := Node3D.new()
+		knob.name = "ModeKnob" if k == 0 else "SpeedKnob"
+		knob.position = Vector3(0, 0.008 - k * 0.052, 0.046)
+		b.add_child(knob)
+		cyl(knob, 0.016, 0.004, Vector3(0, 0, 0.001), "steel")        # collar
+		cyl(knob, 0.012, 0.018, Vector3(0, 0, 0.011), "motor_black")  # knob
+		var pointer := Node3D.new()
+		pointer.name = "Pointer"
+		knob.add_child(pointer)
+		box(pointer, Vector3(0.0025, 0.011, 0.002), Vector3(0, 0.006, 0.0205), "horn")
+		var label := Label3D.new()
+		label.text = "MODE" if k == 0 else "SPEED"
+		label.font_size = 40
+		label.pixel_size = 0.00016
+		label.modulate = Color(0.85, 0.85, 0.85)
+		label.outline_size = 0
+		label.position = Vector3(0, -0.021, 0.0012)
+		b.add_child(label)
+		label.position += knob.position
+	# Cable up the wall to the controller
+	var c := CONTROLLER_POS
+	cable(root, [CONTROL_BOX_POS + Vector3(0, 0.08, 0.02), Vector3(CONTROL_BOX_POS.x, c.y - 0.06, 0.008), Vector3(c.x - 0.06, c.y - 0.06, 0.008), c + Vector3(-0.045, -0.031, 0.018)], 0.002, "cable")

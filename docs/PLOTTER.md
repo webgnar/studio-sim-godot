@@ -138,7 +138,7 @@ up on the wall when bought, and it only paints once all 13 are in.
   origin on the wall face at floor level, +x right as you face the wall, +z
   out of the wall. Canvas 0.80–2.02 m off the floor, motors 450 mm above it
   and 2440 mm apart, belts and gondola in a plane 83 mm off the wall.
-- `PaintPlotter`: paints the studio assistant's way. AutoplayPainter plans a
+- `PaintPlotter`: in an auto mode AutoplayPainter plans a
   round from the stickers the machine has painted (its own record, no
   camera); the whole round is taken at once with undos resolved, so nothing
   painted ever has to come off. Each sticker's colour layers are turned into
@@ -148,11 +148,26 @@ up on the wall when bought, and it only paints once all 13 are in.
   follow it, and the marker in the gondola takes the colour being painted.
   A colour change parks the machine for 60 s. Every layer is painted, even
   ones later stickers bury.
-- Interact on the canvas: before it's complete it says how many parts are in
-  and what's missing; after, it steps the speed: paused, real time, 10×,
-  100×, 1000×, 10000×. It switches itself on at 100× the first time it's
-  finished. At 10000× planning (about 4 stickers a second) is what limits it.
-- Saved to `user://canvas_wip/paint_plotter.json` and
+- Interact on the canvas while parts are missing: how many are in and
+  what's still needed.
+- Control box (comes with the controller, left of the canvas at hand
+  height): a little OLED and two dials.
+  - Mode dial: Live, Studio, Hall of Fame, Aerial Map.
+    - Live: the canvas is a sticker canvas (the game's own
+      PaintingSystem2D, a see-through sheet over the board). Stickers the
+      player stamps show as ghosts and are drawn in the order stamped; the
+      ghost goes when its sticker is finished. Right-click takes back one
+      that hasn't been started.
+    - The other stops: the studio assistant's painter in that style, which
+      begins on everything already painted (the player's stickers too) and
+      plans each round from it. Turning the dial drops the stickers planned
+      but not started and plans the next round in the new style.
+    - The player can stamp in any mode: their stickers always go next.
+  - Speed dial: paused, real time, 10×, 100×, 1000×, 10000×. It switches
+    itself on at 100× (in Live) the first time it's finished. At 10000×
+    planning (about 4 stickers a second) is what limits it.
+- Saved to `user://canvas_wip/paint_plotter.json` (mode, speed, every
+  sticker painted, stamped stickers still waiting) and
   `paint_plotter_canvas.png` (New Game wipes the folder). A sticker half
   painted at quit is painted again in full on the next launch.
 - Sticker vectors are baked, so the game never traces a built-in sticker:
