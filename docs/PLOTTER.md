@@ -109,6 +109,12 @@ canvas; paint goes down stroke by stroke in machine time.
 
 ## In the game: the buildable paint plotter
 
+**Switched off for now** (2026-12-18, until zack draws its shop art):
+`PlotterParts.ENABLED = false` takes the whole plotter out of the game, so
+no plotter items show in the shop, none can be bought, and no machine is on the
+wall. Ownership stays in saves. Set it to `true` to bring it back; keep it
+`false` in any build pushed to Steam until then.
+
 The machine hangs on the art studio's south end wall
 (`scenes/plotter/PaintPlotter.tscn`, instanced in `scenes/world.tscn` as
 `PaintPlotter`). The player buys the blueprints (`plotter_blueprints`, $250)

@@ -9,6 +9,11 @@ extends RefCounted
 ## see PaintPlotterModel.GAME_SCALE). Each part shows up on the studio's
 ## south wall when it's bought; the machine paints once every part is in.
 
+## Master switch: false takes the whole plotter out of the game (shop items
+## and the machine on the wall). Off until zack's shop art is done
+## (2026-12-18); keep it false in any build pushed to Steam.
+const ENABLED := false
+
 ## Bought first: the plans. The parts only show in the shop after this.
 const BLUEPRINTS := {
 	"id": "plotter_blueprints",

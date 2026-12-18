@@ -57,10 +57,17 @@ const PENCIL_ENABLED := false
 # "Paint Plotter" item that buys every part at once, for testing.
 const _PLOTTER_PARTS = preload("res://scripts/plotter/PlotterParts.gd")
 const PLOTTER_TEST_KIT := true
+# Master switch for the whole paint plotter (blueprints, parts, test kit and
+# the machine on the studio wall). Off until its shop art is drawn (zack,
+# 2026-12-18): keep it false in any build pushed to Steam. Like the pencil,
+# ownership stays in the save, so turning it back on restores what was bought.
+const PLOTTER_ENABLED := _PLOTTER_PARTS.ENABLED
 
 
 func is_disabled(item_id: String) -> bool:
 	"""True if this item is switched off for now (hidden in the shop and the world)."""
+	if item_id.begins_with("plotter_") and not PLOTTER_ENABLED:
+		return true
 	match item_id:
 		"pencil":
 			return not PENCIL_ENABLED
