@@ -93,6 +93,10 @@ var _belt_slack := 0.0
 
 
 func _ready() -> void:
+	if not PlotterParts.ENABLED:
+		# Switched off for now: no machine, no canvas, nothing to interact with
+		queue_free()
+		return
 	_build_parts()
 	renderer = StrokeRenderer.new(machine.canvas_size, PX_PER_MM, MARKER_MM)
 	renderer.paper = PaintPlotterModel.mat("canvas").albedo_color
@@ -111,6 +115,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if not PlotterParts.ENABLED:
+		return
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
