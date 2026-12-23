@@ -14,6 +14,8 @@ const _SPAWN_CHECK_RADII := {
 	"mirror": 2.0,           # large prop + palette stack child, against a wall
 	"customstickerbutton": 1.5,  # raised button with cylinder static body
 }
+# Paint plotter parts bolt onto the wall: no need to keep the player clear
+const _NO_SPAWN_CHECK_PREFIX := "plotter_"
 
 const _GALLERY_VISITOR_SCENE = preload("res://scenes/GalleryVisitor.tscn")
 # Approximate center of the gallery room floor (matches the pre-placed visitor position)
@@ -49,13 +51,35 @@ var _spawned_visitor_count: int = 0
 # true restores the pencil for everyone who bought it.
 const PENCIL_ENABLED := false
 
+# Paint plotter (scripts/plotter/PlotterParts.gd, preloaded so the shop never
+# depends on the editor's class cache). Its 13 parts only show in the shop
+# once the blueprints are bought. PLOTTER_TEST_KIT adds a one-click
+# "Paint Plotter" item that buys every part at once, for testing.
+const _PLOTTER_PARTS = preload("res://scripts/plotter/PlotterParts.gd")
+const PLOTTER_TEST_KIT := true
+# Master switch for the whole paint plotter (blueprints, parts, test kit and
+# the machine on the studio wall). Off until its shop art is drawn (zack,
+# 2026-12-18): keep it false in any build pushed to Steam. Like the pencil,
+# ownership stays in the save, so turning it back on restores what was bought.
+const PLOTTER_ENABLED := _PLOTTER_PARTS.ENABLED
+
 
 func is_disabled(item_id: String) -> bool:
 	"""True if this item is switched off for now (hidden in the shop and the world)."""
+	if item_id.begins_with("plotter_") and not PLOTTER_ENABLED:
+		return true
 	match item_id:
 		"pencil":
 			return not PENCIL_ENABLED
+		"plotter_kit":
+			return not PLOTTER_TEST_KIT
 	return false
+
+
+func is_hidden_in_shop(item: Dictionary) -> bool:
+	"""Items that need another purchase first (e.g. plotter parts need the blueprints)."""
+	var needs: String = item.get("requires", "")
+	return needs != "" and not is_purchased(needs)
 
 
 func _ready() -> void:
@@ -73,7 +97,7 @@ func get_catalog() -> Array:
 
 func get_purchaseable_catalog() -> Array:
 	"""Returns only items that can be purchased (excludes always_present world objects)."""
-	return _catalog.filter(func(item): return not item.get("always_present", false) and not is_disabled(item["id"]))
+	return _catalog.filter(func(item): return not item.get("always_present", false) and not is_disabled(item["id"]) and not is_hidden_in_shop(item))
 
 
 func is_purchased(item_id: String) -> bool:
@@ -114,6 +138,9 @@ func purchase(item_id: String) -> bool:
 	if is_disabled(item_id):
 		return false
 
+	if is_hidden_in_shop(item):
+		return false
+
 	if not EconomyManager.can_afford(item["price"]):
 		return false
 
@@ -135,6 +162,14 @@ func purchase(item_id: String) -> bool:
 
 	item_purchased.emit(item_id)
 	print("ShopManager: Purchased '%s' for $%d" % [item["display_name"], item["price"]])
+
+	# Test kit: the whole paint plotter at once
+	if item_id == "plotter_kit":
+		for part_id in _PLOTTER_PARTS.ids():
+			if not is_purchased(part_id):
+				WorldStateManager.add_purchased_item(part_id)
+				_reveal_item_props(part_id)
+				item_purchased.emit(part_id)
 
 	# Achievement: Consciousness Creates Reality
 	if item_id == "customstickerbutton":
@@ -242,6 +277,8 @@ func is_player_blocking_spawn(item_id: String) -> bool:
 	if not is_instance_valid(player):
 		return false
 	var player_pos: Vector3 = player.global_position
+	if item_id.begins_with(_NO_SPAWN_CHECK_PREFIX):
+		return false
 	for node in get_tree().get_nodes_in_group("shop_prop"):
 		if node.get_meta("shop_item_id", "") == item_id:
 			var radius: float = _SPAWN_CHECK_RADII.get(item_id, _DEFAULT_SPAWN_RADIUS)
@@ -594,6 +631,13 @@ func _build_catalog() -> void:
 			"price": 2500,
 		},
 	]
+	# The paint plotter: blueprints first, then its parts one by one (see PlotterParts)
+	_catalog.append(_PLOTTER_PARTS.BLUEPRINTS.duplicate())
+	for part in _PLOTTER_PARTS.PARTS:
+		var entry: Dictionary = part.duplicate()
+		entry["requires"] = _PLOTTER_PARTS.BLUEPRINTS.id
+		_catalog.append(entry)
+	_catalog.append(_PLOTTER_PARTS.TEST_KIT.duplicate())
 	_apply_desc_keys()
 
 

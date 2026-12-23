@@ -195,6 +195,7 @@
 [ext_resource type="AudioStream" uid="uid://cldonhpncb00b" path="res://sounds/(First Trip) To The Moon.ogg" id="moon_ogg"]
 [ext_resource type="PackedScene" path="res://scenes/objects/PaintingTrashSlot.tscn" id="painting_trash_slot"]
 [ext_resource type="PackedScene" uid="uid://cjg7s2n8fnpwh" path="res://scenes/objects/worklamp.tscn" id="worklamp_scene"]
+[ext_resource type="PackedScene" path="res://scenes/plotter/PaintPlotter.tscn" id="paint_plotter_scene"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_t1by1"]
 render_priority = 0
@@ -4125,6 +4126,9 @@ metadata/shop_item_id = "dj"
 
 [node name="DanceParty" parent="." unique_id=1626250434 instance=ExtResource("dance_party_scene")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.5, -15.53, 15.5)
+
+[node name="PaintPlotter" parent="." unique_id=1730550123 instance=ExtResource("paint_plotter_scene")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0.05, 0, 14.77)
 
 [node name="LouGnarCabinet" parent="." unique_id=1932707950 groups=["shop_prop"] instance=ExtResource("170_3r8ca")]
 transform = Transform3D(-5.2016553e-08, 0, -1.19, 0, 1.19, 0, 1.19, 0, -5.2016553e-08, 3.3071356, -0.007634282, 12.284582)
