@@ -10,21 +10,21 @@ uniform vec4 line_color : source_color = vec4(1.0, 0.9, 0.6, 1.0);
 uniform float opacity : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {
-    vec2 uv = UV * 2.0 - 1.0;
+	vec2 uv = UV * 2.0 - 1.0;
 
-    float angle = atan(uv.y, uv.x);
-    float radius = length(uv);
+	float angle = atan(uv.y, uv.x);
+	float radius = length(uv);
 
-    float movement = fract(radius * line_density + TIME * speed);
+	float movement = fract(radius * line_density + TIME * speed);
 
-    float lines = smoothstep(line_width, line_width - edge_softness, movement)
-              * smoothstep(0.0, edge_softness, movement);
+	float lines = smoothstep(line_width, line_width - edge_softness, movement)
+			  * smoothstep(0.0, edge_softness, movement);
 
-    float fade = smoothstep(1.0, 0.2, radius);
+	float fade = smoothstep(1.0, 0.2, radius);
 
-    float intensity = lines * fade * glow;
+	float intensity = lines * fade * glow;
 
-    ALBEDO = line_color.rgb * intensity;
-    EMISSION = line_color.rgb * intensity;
-    ALPHA = intensity * opacity;
+	ALBEDO = line_color.rgb * intensity;
+	EMISSION = line_color.rgb * intensity;
+	ALPHA = intensity * opacity;
 }
