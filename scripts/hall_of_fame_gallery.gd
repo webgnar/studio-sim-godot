@@ -115,15 +115,30 @@ func _ready() -> void:
 
 	var placements := _layout(rails, paintings)
 	if shuffle_on_load and paintings.size() > 1:
+		# Prefer the first shuffle that spreads evenly. Only if none of the attempts do, fall back
+		# to the first one that lays out at least as cleanly as the manifest order (with a big
+		# mixed-width collection about half of all shuffles only pack end to end, which bunches the
+		# paintings onto the first walls and leaves the last ones bare).
 		var baseline := _layout_quality(rails, placements)
+		var fallback_paintings: Array[Dictionary] = []
+		var fallback_placements: Array = []
+		var found_spread := false
 		for _attempt in maxi(shuffle_attempts, 1):
 			var shuffled: Array[Dictionary] = paintings.duplicate()
 			shuffled.shuffle()
 			var shuffled_placements := _layout(rails, shuffled)
-			if _layout_quality(rails, shuffled_placements) >= baseline:
+			var quality := _layout_quality(rails, shuffled_placements)
+			if quality == 2:
 				paintings = shuffled
 				placements = shuffled_placements
+				found_spread = true
 				break
+			if quality >= baseline and fallback_paintings.is_empty():
+				fallback_paintings = shuffled
+				fallback_placements = shuffled_placements
+		if not found_spread and not fallback_paintings.is_empty():
+			paintings = fallback_paintings
+			placements = fallback_placements
 
 	var grid_index := 0
 	var overflow_count := 0
