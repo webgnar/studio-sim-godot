@@ -194,6 +194,7 @@
 [ext_resource type="PackedScene" path="res://scenes/UI/MoneyRainLayer.tscn" id="money_rain_layer"]
 [ext_resource type="AudioStream" uid="uid://cldonhpncb00b" path="res://sounds/(First Trip) To The Moon.ogg" id="moon_ogg"]
 [ext_resource type="PackedScene" path="res://scenes/objects/PaintingTrashSlot.tscn" id="painting_trash_slot"]
+[ext_resource type="PackedScene" path="res://scenes/objects/RooftopFences.tscn" id="rooftop_fences"]
 [ext_resource type="PackedScene" uid="uid://cjg7s2n8fnpwh" path="res://scenes/objects/worklamp.tscn" id="worklamp_scene"]
 [ext_resource type="PackedScene" path="res://scenes/plotter/PaintPlotter.tscn" id="paint_plotter_scene"]
 
@@ -4533,6 +4534,8 @@ ambient_mode = 0
 quality = 2
 environment_mode = 0
 light_data = ExtResource("lightmap_data")
+
+[node name="RooftopFences" parent="." unique_id=1748350153 instance=ExtResource("rooftop_fences")]
 
 [editable path="Spotlight1"]
 [editable path="Spotlight2"]
