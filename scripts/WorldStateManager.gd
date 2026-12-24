@@ -4,6 +4,12 @@ extends Node
 # Handles saving/loading painting positions, rotations, and textures to disk
 
 signal world_state_loaded
+## Emitted when a restore ends, however it ends (also on a missing or bad save,
+## where world_state_loaded may not fire). The loading screen waits for it.
+signal restore_finished
+
+## The restore yields a frame every this many stickers, so the loading screen keeps moving
+const STICKERS_PER_FRAME := 40
 
 const SAVE_VERSION = 4
 const WORLD_STATE_PATH = "user://world_state.json"
@@ -44,6 +50,9 @@ var _light_switches: Dictionary = {}
 
 # Save-file key of the player's currently selected mirror skin ("" = default)
 var _selected_skin_key: String = ""
+
+## True while load_world_state is spread over frames; saving waits for it
+var _restoring: bool = false
 
 func _ready():
 	_ensure_directories()
@@ -330,6 +339,10 @@ func save_world_state() -> bool:
 	Save all registered paintings to JSON file
 	Returns true on success, false on failure
 	"""
+	# Saving mid-restore would write a half-loaded world over the save
+	if _restoring:
+		await restore_finished
+
 	# Force drop all carried paintings to save accurate positions
 	_force_drop_carried_paintings()
 
@@ -498,11 +511,22 @@ func save_world_state() -> bool:
 	print("World state saved: %d paintings, %d nails, %d 3D stickers" % [save_data["paintings"].size(), save_data["nails"].size(), save_data["stickers_3d"].size()])
 	return true
 
+func is_restoring() -> bool:
+	return _restoring
+
 func load_world_state(world_root: Node3D) -> void:
 	"""
 	Load world state from JSON and spawn paintings in the world
-	Silently fails if save file doesn't exist (normal for new games)
+	Silently fails if save file doesn't exist (normal for new games).
+	Spread over frames (one painting, a batch of stickers... per frame) so the
+	loading screen never freezes on a big save.
 	"""
+	_restoring = true
+	await _load_world_state(world_root)
+	_restoring = false
+	restore_finished.emit()
+
+func _load_world_state(world_root: Node3D) -> void:
 	if not FileAccess.file_exists(WORLD_STATE_PATH):
 		world_state_loaded.emit()
 		return  # No save file, nothing to load
@@ -551,6 +575,7 @@ func load_world_state(world_root: Node3D) -> void:
 	for painting_data in paintings_array:
 		if await _load_painting(world_root, painting_data, nail_id_map):
 			paintings_loaded += 1
+		await get_tree().process_frame
 
 	# Remove any _shipped_paintings entries whose ID is now tracked as a live node.
 	# Old save files (created before the gallery was added) may have entries in both
@@ -565,9 +590,11 @@ func load_world_state(world_root: Node3D) -> void:
 	var stickers_loaded = 0
 
 	if _painting_system_3d:
-		for sticker_data in stickers_array:
-			if _load_sticker_3d(sticker_data):
+		for i in range(stickers_array.size()):
+			if _load_sticker_3d(stickers_array[i]):
 				stickers_loaded += 1
+			if i % STICKERS_PER_FRAME == STICKERS_PER_FRAME - 1:
+				await get_tree().process_frame
 	else:
 		push_warning("PaintingSystem not registered, skipping 3D sticker load")
 
@@ -609,10 +636,12 @@ func load_world_state(world_root: Node3D) -> void:
 		_purchased_items.append(str(id))
 	if has_node("/root/ShopManager"):
 		ShopManager.reveal_purchased_items()
+		await get_tree().process_frame
 		# Respawn gallery visitors purchased in previous sessions
 		var visitor_count = get_gallery_visitor_count()
 		for i in range(visitor_count):
 			ShopManager.spawn_gallery_visitor()
+			await get_tree().process_frame
 
 	print("World state loaded: %d/%d nails, %d/%d paintings, %d/%d stickers" % [nails_loaded, nails_array.size(), paintings_loaded, paintings_array.size(), stickers_loaded, stickers_array.size()])
 	world_state_loaded.emit()
@@ -826,9 +855,9 @@ func _load_painting(world_root: Node3D, painting_data: Dictionary, nail_id_map: 
 		rotation_data.get("z", 0.0)
 	)
 
-	# Load and apply texture
+	# Load and apply texture (decoded on a worker thread so a big PNG can't hold up a frame)
 	var image = Image.new()
-	var error = image.load(texture_path)
+	var error = await _load_image_in_background(image, texture_path)
 	if error != OK:
 		push_error("Failed to load texture image: " + str(error))
 		painting.queue_free()
@@ -849,7 +878,7 @@ func _load_painting(world_root: Node3D, painting_data: Dictionary, nail_id_map: 
 	var sig_path = painting_data.get("signature_texture_path", "")
 	if sig_path != "" and FileAccess.file_exists(sig_path):
 		var sig_image = Image.new()
-		if sig_image.load(sig_path) == OK:
+		if await _load_image_in_background(sig_image, sig_path) == OK:
 			var sig_system = painting.get_node_or_null("PaintingSignatureSystem") as PaintingSignatureSystem
 			if sig_system:
 				sig_system.initialize_from_image(sig_image)
@@ -867,6 +896,14 @@ func _load_painting(world_root: Node3D, painting_data: Dictionary, nail_id_map: 
 			nail_component.accept_painting(painting)
 
 	return true
+
+func _load_image_in_background(image: Image, path: String) -> Error:
+	var result := [ERR_BUG]
+	var task = WorkerThreadPool.add_task(func(): result[0] = image.load(path), false, "WorldStateManager image load")
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	return result[0]
 
 func _load_sticker_3d(sticker_data: Dictionary) -> bool:
 	"""

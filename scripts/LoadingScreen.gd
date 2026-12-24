@@ -46,7 +46,12 @@ const WARM_LAYER: int = 20               ## Render layer borrowed during warm-up
 const WARM_MAX_PER_FRAME: int = 8        ## Most objects drawn together in one warm-up frame
 const WARM_FAST_FRAME_MS: float = 40.0   ## Frames quicker than this let one more material in per frame
 const WARM_SLOW_FRAME_MS: float = 100.0  ## Frames slower than this halve how many go at once
-const WARM_TIMEOUT: float = 25.0         ## Give up on one-by-one warm-up past this and let the sweep finish it
+## Safety net only. On a first launch (no shaders cached on disk yet) every
+## compile is slow, and stopping early would leave the rest for the sweep to
+## compile all in one frame: a far worse freeze than a long, moving load.
+const WARM_TIMEOUT: float = 240.0
+const RESTORE_START_WAIT: float = 1.0    ## Seconds to wait for the save restore to start
+const RESTORE_TIMEOUT: float = 60.0      ## Never wait longer than this for it to finish
 const MAX_WARM_MATERIALS: int = 1500
 
 # Some sticker PNGs have a faint near-transparent border that reads as a thin
@@ -185,6 +190,9 @@ func load_scene(scene_path: String) -> void:
 	# everything the player can see at once, and the stickers stop dead.
 	_hold_3d_off()
 	_pause_scene_views(instance)
+	var restore_done := [false]
+	if WorldStateManager:
+		WorldStateManager.restore_finished.connect(func(): restore_done[0] = true, CONNECT_ONE_SHOT)
 	var error = get_tree().change_scene_to_node(instance)
 	if error != OK:
 		push_error("LoadingScreen: Failed to change scene (Error code: %d)" % error)
@@ -196,6 +204,12 @@ func load_scene(scene_path: String) -> void:
 	# In case the new scene's setup turned input back on, keep it off until revealed
 	CameraManager.set_player_input(false)
 	phase_at = _log_phase(timings, "enter tree", phase_at)
+
+	# The save restore spreads over frames (paintings, stickers, bought props,
+	# visitors). Wait for it so the warm-up sees everything that will be on show.
+	_phase = "save restore"
+	await _wait_for_restore(restore_done)
+	phase_at = _log_phase(timings, "save restore", phase_at)
 
 	# 3. Compile every material now, a few per frame, not mid-play
 	_phase = "material warm-up"
@@ -305,6 +319,18 @@ func _warm_up_shaders() -> void:
 		player_cam.make_current()
 	sweep_cam.queue_free()
 	await RenderingServer.frame_post_draw
+
+func _wait_for_restore(restore_done: Array) -> void:
+	if not WorldStateManager:
+		return
+	var started_at = Time.get_ticks_msec()
+	while not restore_done[0]:
+		var waited = (Time.get_ticks_msec() - started_at) / 1000.0
+		if waited > RESTORE_TIMEOUT:
+			break
+		if waited > RESTORE_START_WAIT and not WorldStateManager.is_restoring():
+			break  # This scene doesn't restore a save
+		await get_tree().process_frame
 
 func _hold_3d_off() -> void:
 	if _3d_held_off:
