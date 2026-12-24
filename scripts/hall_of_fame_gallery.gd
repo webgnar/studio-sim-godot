@@ -59,6 +59,10 @@ const LANDSCAPE_CANVAS_SIZE := Vector2(5, 3)
 @export var rail_margin: float = 0.25
 ## Spread paintings evenly over every rail instead of filling rails one after another.
 @export var spread_evenly: bool = true
+## Each load hangs only as many of the (shuffled) paintings as fit spread evenly with at least this
+## gap, in meters, between neighbours. The rest sit out this load and get their turn on later
+## loads, so the hall never gets crowded however many paintings are hearted. 0 = hang them all.
+@export var hang_gap: float = 4.0
 ## How many rows a single rail can stack before overflow moves on to the next rail (packed
 ## layout only).
 @export var max_rows_per_rail: int = 1
@@ -113,32 +117,37 @@ func _ready() -> void:
 		var size := _measure_canvas_size(instance) * painting_scale
 		paintings.append({"instance": instance, "entry": entry, "width": size.x, "height": size.y})
 
-	var placements := _layout(rails, paintings)
-	if shuffle_on_load and paintings.size() > 1:
-		# Prefer the first shuffle that spreads evenly. Only if none of the attempts do, fall back
-		# to the first one that lays out at least as cleanly as the manifest order (with a big
-		# mixed-width collection about half of all shuffles only pack end to end, which bunches the
-		# paintings onto the first walls and leaves the last ones bare).
-		var baseline := _layout_quality(rails, placements)
-		var fallback_paintings: Array[Dictionary] = []
-		var fallback_placements: Array = []
-		var found_spread := false
-		for _attempt in maxi(shuffle_attempts, 1):
-			var shuffled: Array[Dictionary] = paintings.duplicate()
-			shuffled.shuffle()
-			var shuffled_placements := _layout(rails, shuffled)
-			var quality := _layout_quality(rails, shuffled_placements)
-			if quality == 2:
-				paintings = shuffled
-				placements = shuffled_placements
-				found_spread = true
-				break
-			if quality >= baseline and fallback_paintings.is_empty():
-				fallback_paintings = shuffled
-				fallback_placements = shuffled_placements
-		if not found_spread and not fallback_paintings.is_empty():
-			paintings = fallback_paintings
-			placements = fallback_placements
+	var placements: Array = []
+	if hang_gap > 0.0 and spread_evenly and not rails.is_empty() and paintings.size() > 0:
+		paintings = _pick_paintings_to_hang(rails, paintings)
+		placements = _layout(rails, paintings)
+	else:
+		placements = _layout(rails, paintings)
+		if shuffle_on_load and paintings.size() > 1:
+			# Prefer the first shuffle that spreads evenly. Only if none of the attempts do, fall back
+			# to the first one that lays out at least as cleanly as the manifest order (with a big
+			# mixed-width collection about half of all shuffles only pack end to end, which bunches the
+			# paintings onto the first walls and leaves the last ones bare).
+			var baseline := _layout_quality(rails, placements)
+			var fallback_paintings: Array[Dictionary] = []
+			var fallback_placements: Array = []
+			var found_spread := false
+			for _attempt in maxi(shuffle_attempts, 1):
+				var shuffled: Array[Dictionary] = paintings.duplicate()
+				shuffled.shuffle()
+				var shuffled_placements := _layout(rails, shuffled)
+				var quality := _layout_quality(rails, shuffled_placements)
+				if quality == 2:
+					paintings = shuffled
+					placements = shuffled_placements
+					found_spread = true
+					break
+				if quality >= baseline and fallback_paintings.is_empty():
+					fallback_paintings = shuffled
+					fallback_placements = shuffled_placements
+			if not found_spread and not fallback_paintings.is_empty():
+				paintings = fallback_paintings
+				placements = fallback_placements
 
 	var grid_index := 0
 	var overflow_count := 0
@@ -262,6 +271,88 @@ func _collect_rails() -> Array[Dictionary]:
 		})
 
 	return rails
+
+
+## Picks this load's paintings: the order (manifest order, or the best of `shuffle_attempts`
+## shuffles) whose leading run of paintings that fits at `hang_gap` is longest, and keeps that run.
+## Paintings left out are freed. Falls back to every painting if not even one fits at that gap.
+func _pick_paintings_to_hang(rails: Array[Dictionary], paintings: Array[Dictionary]) -> Array[Dictionary]:
+	var best: Array[Dictionary] = paintings
+	var best_count := _hang_count(rails, paintings)
+	if shuffle_on_load and paintings.size() > 1:
+		best_count = -1
+		for _attempt in maxi(shuffle_attempts, 1):
+			var shuffled: Array[Dictionary] = paintings.duplicate()
+			shuffled.shuffle()
+			var count := _hang_count(rails, shuffled)
+			if count > best_count:
+				best = shuffled
+				best_count = count
+			if best_count == paintings.size():
+				break
+	if best_count <= 0:
+		return best
+
+	var hung: Array[Dictionary] = []
+	for i in best.size():
+		if i < best_count:
+			hung.append(best[i])
+		else:
+			best[i]["instance"].free()
+	if best_count < best.size():
+		print("HallOfFameGallery: hanging %d of %d painting(s) this load (%.1f m gap)" % [best_count, best.size(), hang_gap])
+	return hung
+
+
+## How many paintings from the front of `paintings` can be spread evenly over the rails with every
+## rail's even gap (spare length / paintings on it) at least `hang_gap`.
+func _hang_count(rails: Array[Dictionary], paintings: Array[Dictionary]) -> int:
+	for n in range(paintings.size(), 0, -1):
+		var subset: Array[Dictionary] = []
+		for i in n:
+			subset.append(paintings[i])
+		var shares := _rail_shares(rails, subset)
+		var fits := true
+		for r in rails.size():
+			var share: Array = shares[r]
+			if share.is_empty():
+				continue
+			var used := 0.0
+			for i in share:
+				used += subset[i]["width"]
+			if (rails[r]["length"] - used) / share.size() < hang_gap:
+				fits = false
+				break
+		if fits:
+			return n
+	return 0
+
+
+## Which paintings go on which rail when spreading: each painting goes to whichever rail its centre
+## lands on when the whole row is stretched over the combined rail length. Index lists per rail.
+func _rail_shares(rails: Array[Dictionary], paintings: Array[Dictionary]) -> Array:
+	var shares: Array = []
+	for r in rails:
+		shares.append([])
+	var total_length := 0.0
+	for rail in rails:
+		total_length += rail["length"]
+	var total_width := 0.0
+	for p in paintings:
+		total_width += p["width"]
+	if paintings.is_empty() or total_width <= 0.0 or total_length <= 0.0:
+		return shares
+	var rail_i := 0
+	var rail_end: float = rails[0]["length"] / total_length * total_width
+	var cursor := 0.0
+	for i in paintings.size():
+		var centre: float = cursor + paintings[i]["width"] / 2.0
+		cursor += paintings[i]["width"]
+		while centre > rail_end and rail_i < rails.size() - 1:
+			rail_i += 1
+			rail_end += rails[rail_i]["length"] / total_length * total_width
+		shares[rail_i].append(i)
+	return shares
 
 
 ## Shares the paintings out across the rails in proportion to each rail's length (a painting goes
