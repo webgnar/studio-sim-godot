@@ -54,6 +54,7 @@ func _ready() -> void:
 	_voice_player.name = "VoicePlayer"
 	_voice_player.max_distance = 15.0
 	_voice_player.bus = "SFX"
+	_voice_player.volume_db = PioneerAPI.VOICE_VOLUME_DB
 	add_child(_voice_player)
 
 	_thinking_indicator = get_node_or_null("ThinkingIndicator")

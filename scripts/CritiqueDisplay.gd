@@ -101,6 +101,7 @@ func _ready() -> void:
 	_voice_player.max_distance = 6.0  # short range - player needs to be close to the TV to hear it
 	_voice_player.unit_size = 1.5  # steep falloff near the source, not a gentle taper
 	_voice_player.bus = "SFX"
+	_voice_player.volume_db = PioneerAPI.VOICE_VOLUME_DB
 	add_child(_voice_player)
 
 	_setup_talk_back()
@@ -286,6 +287,7 @@ func _setup_talk_back() -> void:
 	_reply_player.max_distance = 6.0
 	_reply_player.unit_size = 1.5
 	_reply_player.bus = "SFX"
+	_reply_player.volume_db = PioneerAPI.VOICE_VOLUME_DB
 	add_child(_reply_player)
 
 	# Invisible body over the screen (it encloses the wall collider the world

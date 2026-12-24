@@ -16,6 +16,9 @@ const REQUEST_TIMEOUT := 30.0
 const STREAM_MIX_RATE := 48000.0
 const STREAM_BUFFER_LENGTH := 0.5  # AudioStreamGenerator ring buffer, seconds
 const STREAM_PREBUFFER_BYTES := 24000  # ~0.25s @ 48kHz/16-bit before playback starts
+## Extra loudness for every AI voice line (critic, critic replies, studio
+## assistant). Raise or lower this to change how loud the AI speech is.
+const VOICE_VOLUME_DB := 4.0
 
 signal speech_ready(stream: AudioStream)
 signal speech_failed(error: String)
