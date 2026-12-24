@@ -33,14 +33,14 @@ func _ready():
 	add_child(_transition_camera)
 
 func register_player_camera(cam: Camera3D):
-	"""Call this from the player script to register the player's main camera"""
+	# Call this from the player script to register the player's main camera
 	player_camera = cam
 	current_camera = cam
 	# Make the player camera active immediately
 	cam.make_current()
 
 func enter_camera_zone(zone: Node, blend_time: float = -1.0):
-	"""Called when player enters a camera zone"""
+	# Called when player enters a camera zone
 	# If zones are disabled, don't activate
 	if not zones_enabled:
 		return
@@ -60,7 +60,7 @@ func enter_camera_zone(zone: Node, blend_time: float = -1.0):
 			switch_to_camera(new_camera, blend_time)
 
 func exit_camera_zone(zone: Node, blend_time: float = -1.0):
-	"""Called when player exits a camera zone"""
+	# Called when player exits a camera zone
 	if blend_time < 0:
 		blend_time = default_blend_time
 	
@@ -80,7 +80,7 @@ func exit_camera_zone(zone: Node, blend_time: float = -1.0):
 				switch_to_camera(new_camera, blend_time)
 
 func toggle_zones(enabled: bool):
-	"""Enable or disable the camera zone system"""
+	# Enable or disable the camera zone system
 	zones_enabled = enabled
 
 	# If disabling while zones are active, immediately return to player camera
@@ -98,7 +98,7 @@ func toggle_zones(enabled: bool):
 	emit_signal("zones_toggled", enabled)
 
 func switch_to_camera(new_cam: Camera3D, blend_time: float = 0.6):
-	"""Switch to a specific camera with smooth blending"""
+	# Switch to a specific camera with smooth blending
 	if new_cam == current_camera or new_cam == null:
 		return
 	
@@ -128,7 +128,7 @@ func switch_to_camera(new_cam: Camera3D, blend_time: float = 0.6):
 	emit_signal("camera_switched", from_camera, new_cam)
 
 func force_camera_immediate(cam: Camera3D):
-	"""Instantly switch to a camera without blending (for cutscenes)"""
+	# Instantly switch to a camera without blending (for cutscenes)
 	if is_blending:
 		_finish_blend(false)
 	current_camera = cam
@@ -161,7 +161,7 @@ func _process(delta):
 		_finish_blend(true)
 
 func _finish_blend(success: bool):
-	"""Complete the camera blend"""
+	# Complete the camera blend
 	is_blending = false
 
 	if success and _target_camera:
@@ -172,7 +172,7 @@ func _finish_blend(success: bool):
 	set_process(false)
 
 func _get_highest_priority_zone() -> Node:
-	"""Returns the zone with highest priority from active zones"""
+	# Returns the zone with highest priority from active zones
 	if active_zones.is_empty():
 		return null
 	
@@ -188,10 +188,10 @@ func _get_highest_priority_zone() -> Node:
 	return highest_zone
 
 func _smooth_step(t: float) -> float:
-	"""Smooth ease-in-out interpolation"""
+	# Smooth ease-in-out interpolation
 	return t * t * (3.0 - 2.0 * t)
 
 func set_player_input(enabled: bool):
-	"""Enable or disable player input (used during cutscenes/camera transitions)"""
+	# Enable or disable player input (used during cutscenes/camera transitions)
 	player_input_enabled = enabled
 	# The player script should check CameraManager.player_input_enabled
